@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url><loc>https://triagewall.io/</loc></url>
+  <url><loc>https://triagewall.io/tools/alert-analyzer/</loc></url>
   <url><loc>https://triagewall.io/posts</loc></url>
   <url><loc>https://triagewall.io/posts/behavioral-baselining</loc></url>
   <url><loc>https://triagewall.io/posts/prompt-injection-phase-2</loc></url>
