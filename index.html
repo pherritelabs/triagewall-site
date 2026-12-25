@@ -48,7 +48,7 @@
         <p class="hero-lede">TriageWall turns high-volume Suricata and actionable Wazuh alerts into a source-aware investigation queue. Deterministic policy handles repeat noise; a local security model reasons over what remains.</p>
         <div class="hero-actions">
           <a class="button button-primary" href="https://demo.triagewall.io/">Try Live Demo <span aria-hidden="true">→</span></a>
-          <a class="button button-secondary" href="https://github.com/pherritelabs/triagewall#five-minute-demo">Run locally <span aria-hidden="true">↗</span></a>
+          <a class="button button-secondary" href="https://github.com/pherritelabs/triagewall#guided-setup">Run locally <span aria-hidden="true">↗</span></a>
         </div>
         <p class="hero-note"><span class="status-dot"></span>Explore synthetic alerts in your browser. No login or installation.</p>
       </div>
@@ -172,8 +172,9 @@
       <div>
         <p class="eyebrow">Evaluate it yourself</p>
         <h2 id="install-title">Run the pipeline locally.</h2>
-        <p>Use bundled fixtures to test local inference before connecting a sensor. Follow the <a class="text-link" href="https://github.com/pherritelabs/triagewall#five-minute-demo">setup guide</a> to pull the model and configure Ollama.</p>
+        <p>Install a model in Ollama, then run guided setup and choose bundled synthetic alerts to test local inference before connecting a sensor. See the <a class="text-link" href="https://github.com/pherritelabs/triagewall/blob/main/docs/setup.md">setup guide</a> for requirements and troubleshooting.</p>
         <div class="requirement-row">
+          <span>Python 3.9+</span>
           <span>Docker Compose v2</span>
           <span>Ollama</span>
           <span>8 GB+ VRAM recommended</span>
@@ -183,9 +184,8 @@
         <div class="terminal-bar"><span></span><span></span><span></span><b>quick start</b></div>
         <pre><code><i>$</i> git clone https://github.com/pherritelabs/triagewall.git
 <i>$</i> cd triagewall
-<i>$</i> cp .env.example .env
-<i>$</i> DEMO_MODE=true docker compose up -d</code></pre>
-        <p>Once the stack is running, open <code>localhost:8084</code>.</p>
+<i>$</i> python3 scripts/setup.py</code></pre>
+        <p>Setup opens the dashboard on this computer and walks you through your first investigation.</p>
       </div>
     </section>
 
