@@ -32,24 +32,24 @@
       <a href="#evidence">Evidence</a>
       <a href="/posts">Writeups</a>
     </nav>
-    <a class="button button-small button-secondary" href="https://github.com/aaronphifer/triagewall">Star on GitHub <span aria-hidden="true">↗</span></a>
+    <a class="button button-small button-secondary" href="https://github.com/pherritelabs/triagewall">Star on GitHub <span aria-hidden="true">↗</span></a>
   </header>
 
   <main id="main">
     <section class="hero" aria-labelledby="hero-title">
       <div class="hero-copy">
         <div class="tag-row" aria-label="Project attributes">
-          <a class="tag tag-accent" href="https://github.com/aaronphifer/triagewall/releases/tag/v0.4">v0.4</a>
+          <a class="tag tag-accent" href="https://github.com/pherritelabs/triagewall/releases/tag/v0.4">v0.4</a>
           <span class="tag">AGPL-3.0</span>
           <span class="tag">Self-hosted</span>
         </div>
         <h1 id="hero-title">Security alerts,<br>triaged on hardware<br>you control.</h1>
         <p class="hero-lede">TriageWall turns high-volume Suricata and actionable Wazuh alerts into a source-aware investigation queue. Deterministic policy handles repeat noise; a local security model reasons over what remains.</p>
         <div class="hero-actions">
-          <a class="button button-primary" href="https://github.com/aaronphifer/triagewall#five-minute-demo">Get started <span aria-hidden="true">→</span></a>
-          <a class="button button-secondary" href="https://github.com/aaronphifer/triagewall/releases/tag/v0.4">Release notes <span aria-hidden="true">↗</span></a>
+          <a class="button button-primary" href="https://demo.triagewall.io/">Try Live Demo <span aria-hidden="true">→</span></a>
+          <a class="button button-secondary" href="https://github.com/pherritelabs/triagewall#five-minute-demo">Run locally <span aria-hidden="true">↗</span></a>
         </div>
-        <p class="hero-note"><span class="status-dot"></span>No cloud model. No telemetry. Read-only with respect to your sensors.</p>
+        <p class="hero-note"><span class="status-dot"></span>Explore synthetic alerts in your browser. No login or installation.</p>
       </div>
 
       <figure class="product-shot">
@@ -137,7 +137,7 @@
         <p class="eyebrow">Hostile-input boundary</p>
         <h2 id="boundary-title">The alert stream can write text into the prompt.</h2>
         <p>TriageWall treats sensor evidence as attacker-controlled input. The shipped classifier combines source-specific projection, value encapsulation, a strict three-field response contract, and a per-process canary check.</p>
-        <a class="text-link" href="https://github.com/aaronphifer/triagewall/blob/main/docs/THREAT_MODEL.md">Read the threat model <span aria-hidden="true">→</span></a>
+        <a class="text-link" href="https://github.com/pherritelabs/triagewall/blob/main/docs/THREAT_MODEL.md">Read the threat model <span aria-hidden="true">→</span></a>
       </div>
       <div class="control-list">
         <div><i></i><span><strong>Bounded evidence</strong>Unknown or oversized input cannot silently expand the model boundary.</span></div>
@@ -162,16 +162,16 @@
         <article class="evidence-limit"><span>DECLARED</span><strong>Known boundaries</strong><p>Model accuracy remains the approved 266-alert baseline; v0.4 does not claim a new model evaluation.</p></article>
       </div>
       <div class="evidence-actions">
-        <a class="button button-secondary" href="https://github.com/aaronphifer/triagewall/blob/v0.4/docs/release-evidence-v0.4.md">Read release evidence <span aria-hidden="true">↗</span></a>
-        <a class="text-link" href="https://github.com/aaronphifer/triagewall/releases/tag/v0.4">v0.4 release notes <span aria-hidden="true">→</span></a>
+        <a class="button button-secondary" href="https://github.com/pherritelabs/triagewall/blob/v0.4/docs/release-evidence-v0.4.md">Read release evidence <span aria-hidden="true">↗</span></a>
+        <a class="text-link" href="https://github.com/pherritelabs/triagewall/releases/tag/v0.4">v0.4 release notes <span aria-hidden="true">→</span></a>
       </div>
     </section>
 
     <section class="section install-section" aria-labelledby="install-title">
       <div>
         <p class="eyebrow">Evaluate it yourself</p>
-        <h2 id="install-title">Start with demo data.</h2>
-        <p>No sensor or production stream is required for a first look. The default stack includes a demo mode so you can inspect the workflow before granting access to anything real.</p>
+        <h2 id="install-title">Run the pipeline locally.</h2>
+        <p>Use bundled fixtures to test local inference before connecting a sensor. Follow the <a class="text-link" href="https://github.com/pherritelabs/triagewall#five-minute-demo">setup guide</a> to pull the model and configure Ollama.</p>
         <div class="requirement-row">
           <span>Docker Compose v2</span>
           <span>Ollama</span>
@@ -180,11 +180,11 @@
       </div>
       <div class="terminal" aria-label="Quick-start commands">
         <div class="terminal-bar"><span></span><span></span><span></span><b>quick start</b></div>
-        <pre><code><i>$</i> git clone https://github.com/aaronphifer/triagewall.git
+        <pre><code><i>$</i> git clone https://github.com/pherritelabs/triagewall.git
 <i>$</i> cd triagewall
 <i>$</i> cp .env.example .env
-<i>$</i> docker compose up -d</code></pre>
-        <p>Set <code>DEMO_MODE=true</code>, then open <code>localhost:8084</code>.</p>
+<i>$</i> DEMO_MODE=true docker compose up -d</code></pre>
+        <p>Once the stack is running, open <code>localhost:8084</code>.</p>
       </div>
     </section>
 
@@ -194,7 +194,7 @@
       <h2 id="final-title">Keep the telemetry. Review the signal.</h2>
       <p>Free, open source, and built in public for operators who already self-host their security stack.</p>
       <div class="hero-actions">
-        <a class="button button-primary" href="https://github.com/aaronphifer/triagewall#five-minute-demo">Get started <span aria-hidden="true">→</span></a>
+        <a class="button button-primary" href="https://demo.triagewall.io/">Try Live Demo <span aria-hidden="true">→</span></a>
         <a class="button button-secondary" href="/posts">Read the build notes</a>
       </div>
     </section>
@@ -207,8 +207,8 @@
     </a>
     <p>Local-first alert triage for self-hosted security operations.</p>
     <nav aria-label="Footer navigation">
-      <a href="https://github.com/aaronphifer/triagewall">Source</a>
-      <a href="https://github.com/aaronphifer/triagewall/releases">Releases</a>
+      <a href="https://github.com/pherritelabs/triagewall">Source</a>
+      <a href="https://github.com/pherritelabs/triagewall/releases">Releases</a>
       <a href="/posts">Writeups</a>
       <a href="mailto:hello@triagewall.io">Contact</a>
     </nav>
