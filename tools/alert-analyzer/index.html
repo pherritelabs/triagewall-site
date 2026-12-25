@@ -10,8 +10,8 @@
   <link rel="canonical" href="https://triagewall.io/tools/alert-analyzer/">
   <link rel="icon" href="/assets/triagewall-mark.svg">
   <link rel="stylesheet" href="/site.css">
-  <link rel="stylesheet" href="analyzer.css">
-  <script defer src="ui.js"></script>
+  <link rel="stylesheet" href="analyzer.css?v=1.1">
+  <script defer src="ui.js?v=1.1"></script>
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to analyzer</a>
@@ -22,7 +22,7 @@
   </header>
   <main id="main">
     <section class="intro">
-      <div><p class="eyebrow">Suricata · EVE JSON</p>
+      <div><p class="eyebrow">Suricata · EVE JSON · v1.1</p>
         <h1>Alert Noise Analyzer</h1>
         <p>Find the signatures and IP pairs behind your busiest hours.</p>
         <div class="privacy"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg> Your log stays in this browser tab.</div>
@@ -37,18 +37,23 @@
     <section class="report">
       <div class="toolbar">
         <div><h2 id="title">Alert overview</h2> <span id="source">Synthetic example</span></div>
-        <div class="actions"><button id="sample" hidden>Load example</button><button id="clear">Clear</button></div>
+        <div class="actions">
+          <label class="privacy-toggle"><input type="checkbox" role="switch" id="mask"> Privacy mode</label>
+          <button id="sample" hidden>Load example</button><button id="clear">Clear</button></div>
       </div>
       <div id="status" role="status" aria-live="polite">Preparing example…</div>
       <progress hidden id="progress" max="100" aria-label="File processed"></progress>
       <noscript>This tool requires JavaScript to process your file locally.</noscript>
       <div id="results" hidden>
+        <div class="scope"><div id="chips"></div><button id="reset" hidden>Reset filters</button>
+          <a href="#simulator">Noise reduction simulator ↓</a></div>
         <div class="stats">
           <div>Alerts<strong id="total"></strong></div>
-          <div>Alerts per hour<strong id="rate"></strong></div>
+          <div>Alerts per hour<strong id="rate"></strong><small id="duration"></small></div>
           <div>Unique signatures<strong id="unique"></strong></div>
-          <div>Top signature share<strong id="share"></strong></div>
+          <div>Top signature share<strong id="share"></strong><small id="cumulative"></small></div>
         </div>
+        <div id="window"></div>
         <div class="grid">
           <article class="volume"><header><h3>Alert volume</h3><span id="interval"></span></header>
             <div id="bars" aria-label="Alert volume over time"></div>
@@ -65,6 +70,26 @@
             <div id="addresses"></div>
           </article>
         </div>
+        <article id="simulator">
+          <header><h3>Noise reduction simulator</h3><button id="undo">Reset simulation</button></header>
+          <p>Choose signatures to exclude from this estimate. Your filters set the baseline. No sensor rules or alerts change.</p>
+          <div class="compare" aria-live="polite">
+            <div>Current view<strong id="before"></strong></div>
+            <div>Would exclude<strong id="removed"></strong></div>
+            <div>Would remain<strong id="remaining"></strong></div>
+            <div>Reduction<strong id="reduction"></strong></div>
+          </div>
+          <div class="track"><div id="meter"></div></div>
+          <div class="sim-tools">
+            <input id="find" type="search" placeholder="Find a signature or SID" aria-label="Find a simulator signature or SID" autocomplete="off" spellcheck="false" maxlength="240">
+            <div class="switch" id="presets" aria-label="Exclude highest volume signatures">
+              <button data-n="3">Top 3</button><button data-n="5">Top 5</button><button data-n="10">Top 10</button>
+            </div>
+          </div>
+          <div id="choices"></div>
+          <div class="pages"><span id="selected"></span><button id="prev">Previous</button><span id="page"></span><button id="next">Next</button></div>
+          <p class="caution">A high count alone doesn’t make a signature safe to suppress. Review its evidence first.</p>
+        </article>
         <article class="repeats"><header><h3>Repeated patterns</h3><span>Top 10 by count</span></header>
           <p id="review"></p><div id="patterns"></div>
         </article>
@@ -72,9 +97,11 @@
     </section>
     <section class="next"><div><h2>Investigate the alerts behind the numbers</h2><p>Explore a synthetic SSH incident in TriageWall. Your file stays here.</p></div><a class="button button-primary" href="https://demo.triagewall.io/">Try Live Demo →</a></section>
     <section id="method"><h2>How it works</h2>
-      <p>Choose an uncompressed Suricata EVE file with one JSON event per line. This page reads it in chunks on your device. It keeps the summary in memory until you clear it, replace it or close the tab. The example is fictional.</p>
+      <p>Choose an uncompressed Suricata EVE file with one JSON event per line. This page reads it in chunks on your device. It keeps only the fields needed for filtering and the summary in memory until you clear it, replace it or close the tab. The example is fictional.</p>
       <p>Only alert events count. We group by generator and signature ID, falling back to the signature name. A repeated pattern has the same signature, source IP and destination IP at least twice. Review context before tuning any rule. Frequency alone cannot tell you whether an alert is benign.</p>
-      <p>The hourly average divides timestamped alerts by every UTC clock hour touched, including quiet hours and partial first and last hours. Missing timestamps count toward totals only. Timelines use up to 96 buckets. Severity 1 is highest. Each grouping supports up to 100,000 unique entries. Split larger logs into smaller time ranges.</p>
+      <p>Select a severity, time bar, signature, source, destination or repeated pair to narrow the report. Remove a filter using its chip. Changing filters resets the simulation. The Top buttons replace your selection using the highest counts in the current view.</p>
+      <p>Privacy mode substitutes consistent host and signature labels and hides the filename. It retains numeric rule IDs, timestamps and counts. Clear removes this tab’s report. Your original file stays on your device.</p>
+      <p>Alerts per hour uses the count of timestamped alerts divided by the elapsed time from the first to last matching alert, including quiet gaps. Short windows may exaggerate the rate. Identical timestamps give no rate. Records without a valid time count toward totals but are excluded by time filters. Timelines use up to 96 buckets. Severity 1 is highest. Each grouping supports up to 100,000 unique entries. Split larger logs into smaller time ranges.</p>
     </section>
   </main>
 </body>
