@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; worker-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Suricata Alert Noise Analyzer · TriageWall</title>
+  <meta name="description" content="Analyze Suricata eve.json locally in your browser. Find frequent signatures, repeated alerts, busy IPs, severity and alert volume over time. No uploads or account.">
+  <link rel="canonical" href="https://triagewall.io/tools/alert-analyzer/">
+  <link rel="icon" href="/assets/triagewall-mark.svg">
+  <link rel="stylesheet" href="/site.css">
+  <link rel="stylesheet" href="analyzer.css">
+  <script defer src="ui.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to analyzer</a>
+  <header class="site-header">
+    <a class="brand" href="/"><img src="/assets/triagewall-mark.svg" width="28" height="28" alt="">TriageWall</a>
+    <nav aria-label="Main"><a href="#method">How it works</a><a href="https://github.com/pherritelabs/triagewall">GitHub ↗</a></nav>
+    <a class="button button-small button-secondary" href="https://demo.triagewall.io/">Try Live Demo ↗</a>
+  </header>
+  <main id="main">
+    <section class="intro">
+      <div><p class="eyebrow">Suricata · EVE JSON</p>
+        <h1>Alert Noise Analyzer</h1>
+        <p>Find the signatures and IP pairs behind your busiest hours.</p>
+        <div class="privacy"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg> Your log stays in this browser tab.</div>
+      </div>
+      <div id="drop">
+        <svg width="38" height="38" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M5 11V5h8l3 3h11v5M4 14h24l-2 13H6z"/><path d="M16 23V10m-4 4 4-4 4 4" stroke="currentColor" style="paint-order:stroke;stroke-width:4;stroke:var(--surface)"/><path d="M16 23V10m-4 4 4-4 4 4"/></svg>
+        <div><strong>Drop your eve.json here</strong><small>One event per line · Up to 512 MiB</small></div>
+        <input hidden type="file" id="file">
+        <button class="button button-primary" id="browse">Choose file</button>
+      </div>
+    </section>
+    <section class="report">
+      <div class="toolbar">
+        <div><h2 id="title">Alert overview</h2> <span id="source">Synthetic example</span></div>
+        <div class="actions"><button id="sample" hidden>Load example</button><button id="clear">Clear</button></div>
+      </div>
+      <div id="status" role="status" aria-live="polite">Preparing example…</div>
+      <progress hidden id="progress" max="100" aria-label="File processed"></progress>
+      <noscript>This tool requires JavaScript to process your file locally.</noscript>
+      <div id="results" hidden>
+        <div class="stats">
+          <div>Alerts<strong id="total"></strong></div>
+          <div>Alerts per hour<strong id="rate"></strong></div>
+          <div>Unique signatures<strong id="unique"></strong></div>
+          <div>Top signature share<strong id="share"></strong></div>
+        </div>
+        <div class="grid">
+          <article class="volume"><header><h3>Alert volume</h3><span id="interval"></span></header>
+            <div id="bars" aria-label="Alert volume over time"></div>
+            <div class="axis"><span id="start"></span><span id="end"></span></div>
+            <div id="reading" aria-live="polite"></div>
+          </article>
+          <article><header><h3>Severity</h3><span>Alerts</span></header>
+            <div id="strip" aria-hidden="true"></div><div id="severity"></div>
+          </article>
+          <article><header><h3>Top signatures</h3><span id="rank"></span></header>
+            <div id="signatures"></div><button id="expand" hidden>Show all 20</button>
+          </article>
+          <article><header><h3>Top IPs</h3><div class="switch"><button id="src" aria-pressed="true">Source</button><button id="dst" aria-pressed="false">Destination</button></div></header>
+            <div id="addresses"></div>
+          </article>
+        </div>
+        <article class="repeats"><header><h3>Repeated patterns</h3><span>Top 10 by count</span></header>
+          <p id="review"></p><div id="patterns"></div>
+        </article>
+      </div>
+    </section>
+    <section class="next"><div><h2>Investigate the alerts behind the numbers</h2><p>Explore a synthetic SSH incident in TriageWall. Your file stays here.</p></div><a class="button button-primary" href="https://demo.triagewall.io/">Try Live Demo →</a></section>
+    <section id="method"><h2>How it works</h2>
+      <p>Choose an uncompressed Suricata EVE file with one JSON event per line. This page reads it in chunks on your device. It keeps the summary in memory until you clear it, replace it or close the tab. The example is fictional.</p>
+      <p>Only alert events count. We group by generator and signature ID, falling back to the signature name. A repeated pattern has the same signature, source IP and destination IP at least twice. Review context before tuning any rule. Frequency alone cannot tell you whether an alert is benign.</p>
+      <p>The hourly average divides timestamped alerts by every UTC clock hour touched, including quiet hours and partial first and last hours. Missing timestamps count toward totals only. Timelines use up to 96 buckets. Severity 1 is highest. Each grouping supports up to 100,000 unique entries. Split larger logs into smaller time ranges.</p>
+    </section>
+  </main>
+</body>
+</html>
