@@ -1,4 +1,3 @@
-// The worker keeps aggregates only. Stop rather than silently sample high-cardinality logs.
 const hour = 3600000;
 function sample() {
   const rules = [
@@ -21,49 +20,72 @@ function sample() {
   return new Blob([rows.join('\n')]);
 }
 
-async function analyze(file, progress=()=>{}) {
-  const signatures=new Map(),sources=new Map(),destinations=new Map(),patterns=new Map(),hours=new Map();
-  const r={total:0,invalid:0,ignored:0,untimed:0,severity:[0,0,0,0],timeline:[]};
+// Parse Suricata timestamps as integer microseconds. Reject dates that would
+// silently roll into a different month or depend on the browser's time zone.
+function instant(value) {
+  if(typeof value!=='string')return NaN;
+  const m=/^(\d{4}-\d\d-\d\d)T([01]\d|2[0-3]):([0-5]\d):([0-5]\d)(?:\.(\d{1,9}))?(Z|[+-]\d\d:?\d\d)$/.exec(value);
+  if(!m)return NaN;
+  const day=Date.parse(m[1]);
+  if(!Number.isFinite(day)||new Date(day).toISOString().slice(0,10)!==m[1])return NaN;
+  const zone=m[6].replace(/([+-]\d\d)(\d\d)$/,'$1:$2');
+  const base=Date.parse(m[1]+'T'+m[2]+':'+m[3]+':'+m[4]+zone);
+  const us=base*1000+Number((m[5]||'').padEnd(6,'0').slice(0,6));
+  return Number.isSafeInteger(us)?us:NaN;
+}
+
+const blockSize=16384;
+function capacity(){
+  throw Error('Too many distinct values. Split the log into smaller time ranges.');
+}
+async function indexFile(file,progress=()=>{},cancelled=()=>false){
+  const data={blocks:[],total:0,ignored:0,invalid:0,ips:[''],rules:[]};
+  const ipIds=new Map(),ruleIds=new Map();
   const clean=v=>typeof v==='string'?v.trim().slice(0,240):'';
-  function add(map,key,fields){
-    if(!map.has(key)){
-      if(map.size>=100000) throw Error('Too many distinct values. Try a shorter time range (100,000 unique entries per group).');
-      map.set(key,{...fields,count:0});
+  function address(ip){
+    if(!ip)return 0;
+    if(!ipIds.has(ip)){
+      if(ipIds.size>=200000)capacity();
+      ipIds.set(ip,data.ips.push(ip)-1);
     }
-    map.get(key).count++;
+    return ipIds.get(ip);
   }
+  // 21 bytes per alert, plus shared labels. Never retain raw records or payloads.
   function line(text){
     if(text.length>4*1024*1024)throw Error('A line exceeds 4 MiB. Use one event per line.');
     if(!text.trim())return;
     let v;
-    try {v=JSON.parse(text);} catch {r.invalid++;return;}
-    if(!v || typeof v.event_type!=='string'){r.invalid++;return;}
-    if(v.event_type!=='alert'){r.ignored++;return;}
+    try {v=JSON.parse(text);} catch {data.invalid++;return;}
+    if(!v||typeof v.event_type!=='string'){data.invalid++;return;}
+    if(v.event_type!=='alert'){data.ignored++;return;}
     const a=v.alert;
-    if(!a || typeof a!=='object' || Array.isArray(a)){r.invalid++;return;}
+    if(!a||typeof a!=='object'||Array.isArray(a)){data.invalid++;return;}
     const sid=/^\d{1,12}$/.test(String(a.signature_id))?String(a.signature_id):'';
-    const label=clean(a.signature)|| (sid?'Signature '+sid:'');
-    if(!label){r.invalid++;return;}
+    const label=clean(a.signature)||(sid?'Signature '+sid:'');
+    if(!label){data.invalid++;return;}
     const gid=/^\d{1,12}$/.test(String(a.gid))?String(a.gid):'1';
     const key=sid?'sid:'+gid+':'+sid:'name:'+label;
-    const src=clean(v.src_ip),dst=clean(v.dest_ip);
-    const level=[1,2,3].includes(Number(a.severity))?Number(a.severity)-1:3;
-    r.total++; r.severity[level]++;
-    add(signatures,key,{label,sid,gid});
-    if(src)add(sources,src,{label:src});
-    if(dst)add(destinations,dst,{label:dst});
-    if(src&&dst)add(patterns,JSON.stringify([key,src,dst]),{label,sid,gid,src,dst,key});
-    const ms=typeof v.timestamp==='string' ? Date.parse(v.timestamp.replace(/(\.\d{3})\d+/, '$1').replace(/([+-]\d\d)(\d\d)$/,'$1:$2')) : NaN;
-    if(!Number.isFinite(ms)){r.untimed++;return;}
-    const h=Math.floor(ms/hour);
-    add(hours,h,{});
-    r.first=Math.min(r.first??h,h);r.last=Math.max(r.last??h,h);
+    if(!ruleIds.has(key)){
+      if(ruleIds.size>=100000)capacity();
+      ruleIds.set(key,data.rules.push({label,sid,gid})-1);
+    }
+    const i=data.total++%blockSize;
+    if(!i)data.blocks.push({size:0,src:new Uint32Array(blockSize),dst:new Uint32Array(blockSize),
+      rule:new Uint32Array(blockSize),level:new Uint8Array(blockSize),us:new Float64Array(blockSize)});
+    const b=data.blocks.at(-1);
+    b.size++;
+    b.src[i]=address(clean(v.src_ip));
+    b.dst[i]=address(clean(v.dest_ip));
+    b.rule[i]=ruleIds.get(key);
+    b.level[i]=[1,2,3].includes(Number(a.severity))?Number(a.severity)-1:3;
+    b.us[i]=instant(v.timestamp);
   }
   const decoder=new TextDecoder();
   let pending='';
   const chunk=512*1024;
   for(let at=0;at<file.size;at+=chunk){
     const part=await file.slice(at,at+chunk).arrayBuffer();
+    if(cancelled())return null;
     const lines=(pending+decoder.decode(part,{stream:true})).split('\n');
     pending=lines.pop();
     if(pending.length>4*1024*1024)throw Error('A line exceeds 4 MiB. Use uncompressed EVE JSON with one event per line.');
@@ -71,26 +93,112 @@ async function analyze(file, progress=()=>{}) {
     progress(Math.min(100,Math.floor((at+chunk)/file.size*100)));
   }
   line(pending+decoder.decode());
-  if(hours.size){
-    r.span=r.last-r.first+1;
-    r.step=Math.ceil(r.span/96);
-    r.timeline=Array.from({length:Math.ceil(r.span/r.step)},(_,i)=>({time:(r.first+i*r.step)*hour,count:0}));
-    for(const [h,value] of hours)r.timeline[Math.floor((h-r.first)/r.step)].count+=value.count;
+  return data;
+}
+
+function aggregate(data,{filters={},privacy=false}={}){
+  const signatures=new Map(),sources=new Map(),destinations=new Map(),patterns=new Map(),hours=new Map();
+  const r={original:data.total,ignored:data.ignored,invalid:data.invalid,total:0,untimed:0,
+    severity:[0,0,0,0],timeline:[],earliest:null,latest:null,rate:null,elapsed:null};
+  const ip=id=>privacy?'Host '+String(id).padStart(3,'0'):data.ips[id];
+  const rule=id=>{
+    const {label,sid,gid}=data.rules[id];
+    return {id,sid,gid,label:privacy?'Signature '+(id+1):label};
+  };
+  function count(map,id){
+    if(!map.has(id)&&map.size>=100000)capacity();
+    map.set(id,(map.get(id)||0)+1);
   }
-  const top=(map,n)=>Array.from(map.values()).sort((a,b)=>b.count-a.count).slice(0,n);
-  r.unique=signatures.size;
-  r.signatures=top(signatures,20);
-  r.sources=top(sources,10);r.destinations=top(destinations,10);
-  r.patterns=top(patterns,10).filter(v=>v.count>1).map(p=>({
-    ...p, share:p.count/signatures.get(p.key).count,
-  }));
+  const {src,dst,signature,level,range}=filters;
+  for(const b of data.blocks){
+    for(let i=0;i<b.size;i++){
+      const s=b.src[i],d=b.dst[i],k=b.rule[i],l=b.level[i],us=b.us[i];
+      if((src!=null&&s!==src)||(dst!=null&&d!==dst)||(signature!=null&&k!==signature)||
+        (level!=null&&l!==level)||(range&&!(us>=range[0]*1000&&us<range[1]*1000)))continue;
+      r.total++;
+      r.severity[l]++;
+      count(signatures,k);
+      if(s)count(sources,s);
+      if(d)count(destinations,d);
+      if(s&&d)count(patterns,k+','+s+','+d);
+      if(!Number.isFinite(us)){r.untimed++;continue;}
+      r.earliest=Math.min(r.earliest??us,us);
+      r.latest=Math.max(r.latest??us,us);
+      count(hours,Math.floor(us/(hour*1000)));
+    }
+  }
+  if(hours.size){
+    r.elapsed=(r.latest-r.earliest)/1e6;
+    if(r.elapsed>0)r.rate=(r.total-r.untimed)*3600/r.elapsed;
+    r.first=Math.floor(r.earliest/(hour*1000));
+    r.last=Math.floor(r.latest/(hour*1000));
+    r.step=Math.ceil((r.last-r.first+1)/96);
+    r.timeline=Array.from({length:Math.ceil((r.last-r.first+1)/r.step)},(_,i)=>({time:(r.first+i*r.step)*hour,count:0}));
+    for(const [h,n] of hours)r.timeline[Math.floor((h-r.first)/r.step)].count+=n;
+  }
+  const ranked=map=>Array.from(map).sort((a,b)=>b[1]-a[1]);
+  const rows=ranked(signatures).map(([id,count])=>({...rule(id),count}));
+  r.unique=rows.length;
+  r.signatures=rows.slice(0,20);
+  for(const [name,map] of [['sources',sources],['destinations',destinations]]){
+    r[name]=ranked(map).slice(0,10).map(([id,count])=>({id,label:ip(id),count}));
+  }
+  r.patterns=ranked(patterns).slice(0,10).filter(([,n])=>n>1).map(([key,count])=>{
+    const [id,s,d]=key.split(',').map(Number);
+    return {...rule(id),src:ip(s),dst:ip(d),sourceId:s,destId:d,count,share:count/signatures.get(id)};
+  });
+  r.active={};
+  if(src!=null)r.active.src=ip(src);
+  if(dst!=null)r.active.dst=ip(dst);
+  if(signature!=null)r.active.signature=rule(signature).label;
+  return {r,rows};
+}
+
+// Reuse the ranked snapshot for search, paging and simulation. Only filters
+// and privacy changes need another pass through the numeric alert index.
+function simulate({r:base,rows},{excluded=[],offset=0,query=''}={}){
+  const r={...base};
+  const term=query.trim().toLowerCase();
+  const matches=term?rows.filter(v=>v.label.toLowerCase().includes(term)||v.sid.includes(term)):rows;
+  r.matchCount=matches.length;
+  r.choices=matches.slice(offset,offset+10);
+  const selected=new Set(excluded);
+  r.removed=rows.reduce((sum,v)=>sum+(selected.has(v.id)?v.count:0),0);
+  r.remaining=r.total-r.removed;
   return r;
 }
 
-if(typeof module!=='undefined')module.exports={analyze,sample};
-else self.onmessage=async ({data})=>{
-  try{
-    const report=await analyze(data||sample(),progress=>self.postMessage({progress}));
-    self.postMessage({report});
-  }catch(error){self.postMessage({error:error.message});}
-};
+function summarize(data,options){
+  return simulate(aggregate(data,options),options);
+}
+
+async function analyze(file,progress){return summarize(await indexFile(file,progress));}
+if(typeof module!=='undefined')module.exports={analyze,indexFile,summarize,sample};
+else {
+  let index,snapshot,scope,generation=0;
+  self.onmessage=async ({data:{action,file,options,seq}})=>{
+    try{
+      if(action==='clear'){
+        generation++;
+        index=snapshot=scope=null;
+        return;
+      }
+      if(action==='load'){
+        const job=++generation;
+        index=snapshot=scope=null;
+        const fresh=await indexFile(file||sample(),progress=>self.postMessage({progress,seq}),()=>job!==generation);
+        if(job!==generation)return;
+        index=fresh;
+      }
+      const key=JSON.stringify([options.filters,options.privacy]);
+      if(scope!==key){
+        snapshot=aggregate(index,options);
+        scope=key;
+      }
+      self.postMessage({report:simulate(snapshot,options),seq});
+    }catch(error){
+      index=snapshot=scope=null;
+      self.postMessage({error:options.privacy?'Could not analyze the file. Check the format or try a smaller sample.':error.message,seq});
+    }
+  };
+}

@@ -36,3 +36,48 @@ test('handles split UTF-8 records and a final line without newline',async()=>{
  const r=await analyze(new Blob([prefix,text]));
  assert.equal(r.signatures[0].label,'Café');
 });
+
+const {indexFile, summarize} = require('../tools/alert-analyzer/analysis.js');
+test('observed rate uses earliest and latest instants, including partial hours and offsets', async()=>{
+ const r=await analyze(log({...row,timestamp:'2026-01-01T02:05:00.123456+0100'},row,{...row,timestamp:'bad'}));
+ assert.equal(r.elapsed,2700);assert.equal(r.rate,2/.75);
+ assert.equal((await analyze(log(row,row))).rate,null);
+ assert.equal((await analyze(log({...row,timestamp:'bad'}))).rate,null);
+ assert.equal((await analyze(log(row,{...row,timestamp:'2026-01-01T00:20:00.123457Z'}))).elapsed,0.000001);
+});
+test('filters intersect and recalculate timeline, severity, pattern and simulator baseline',async()=>{
+ const data=await indexFile(log(row,row,{...row,dest_ip:'10.0.0.2'}, {...row,alert:{...row.alert,severity:1,signature_id:9}}, {...row,timestamp:'2026-01-01T04:00:00Z'}));
+ const all=summarize(data);
+ const filters={level:1,signature:all.signatures[0].id,src:all.sources[0].id,dst:all.destinations[0].id,range:[Date.UTC(2026,0,1),Date.UTC(2026,0,1,1)]};
+ const r=summarize(data,{filters,excluded:[filters.signature,filters.signature]});
+ assert.equal(r.total,2);assert.equal(r.timeline[0].count,2);assert.equal(r.patterns[0].count,2);
+ assert.deepEqual(r.severity,[0,2,0,0]);assert.equal(r.removed,2);assert.equal(r.remaining,0);
+ assert.equal(summarize(data,{filters:{level:2}}).total,0);
+ assert.equal(summarize(data).remaining,5);
+});
+test('masked reports do not expose IPs, filenames or arbitrary signature text', async()=>{
+ const data=await indexFile(log(row,row,{...row,src_ip:row.dest_ip,dest_ip:row.src_ip}));
+ const r=summarize(data,{privacy:true});
+ assert.doesNotMatch(JSON.stringify(r),/192\.0|10\.0|<tag>/);
+ assert.equal(r.sources[0].label,r.destinations[1].label);
+ assert.equal(summarize(data,{filters:{src:r.sources[0].id},privacy:true}).sources[0].label,r.sources[0].label);
+});
+test('simulation supports signatures below the top 20 and preserves observed counts',async()=>{
+ const data=await indexFile(log(...Array.from({length:25},(_,i)=>({...row,alert:{...row.alert,signature_id:i+1}}))));
+ const page=summarize(data,{offset:20});
+ assert.equal(page.choices.length,5);
+ const r=summarize(data,{excluded:[page.choices[0].id],query:'25'});
+ assert.equal(r.remaining,24);assert.equal(r.total,25);assert.equal(r.choices[0].sid,'25');
+});
+test('a cancelled parse stops at a chunk boundary and ignores invalid calendar dates',async()=>{
+ const file=log(row,{...row,timestamp:'2026-02-30T07:00:00Z'});
+ assert.equal(await indexFile(file,()=>{},()=>true),null);
+ const r=await analyze(file);
+ assert.equal(r.untimed,1);assert.equal(r.rate,null);
+});
+test('filtered hourly rates exclude untimed alerts, even with reversed record order',async()=>{
+ const data=await indexFile(log({...row,timestamp:'2026-01-01T00:50:00.123456Z'},row,
+   {...row,timestamp:null},{...row,src_ip:'192.0.2.99',timestamp:'2026-01-02T00:00:00Z'}));
+ const r=summarize(data,{filters:{src:1}});
+ assert.equal(r.elapsed,1800);assert.equal(r.rate,4);assert.equal(r.total,3);
+});
